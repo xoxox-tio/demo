@@ -1,0 +1,125 @@
+local p = game:GetService("Players")
+local u = game:GetService("UserInputService")
+local r = game:GetService("RunService")
+local cg = game:GetService("CoreGui")
+
+local lp = p.LocalPlayer
+local root = (r:IsStudio() and lp:WaitForChild("PlayerGui")) or cg
+
+if root:FindFirstChild("kg") then
+	root.kg:Destroy()
+end
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "kg"
+sg.ResetOnSpawn = false
+sg.Parent = root
+
+local b = Instance.new("TextButton")
+b.Name = "t"
+b.Size = UDim2.new(0, 118, 0, 36)
+b.Position = UDim2.new(0.5, -59, 0, 56)
+b.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+b.BackgroundTransparency = 0.8
+b.TextColor3 = Color3.fromRGB(235, 235, 240)
+b.Font = Enum.Font.GothamBold
+b.TextSize = 13
+b.Text = "Kado: OFF"
+b.Active = true
+b.Parent = sg
+
+local c = Instance.new("UICorner")
+c.CornerRadius = UDim.new(0, 8)
+c.Parent = b
+
+local s = Instance.new("UIStroke")
+s.Color = Color3.fromRGB(255, 255, 255)
+s.Thickness = 1
+s.Transparency = 0.75
+s.Parent = b
+
+local on = false
+local drag = false
+local moved = false
+local di, ds, sp
+
+local function getPos(x)
+	if x:IsA("Model") then
+		local pv = x:GetPivot()
+		return pv.Position
+	elseif x:IsA("BasePart") then
+		return x.Position
+	end
+	local part = x:FindFirstChildWhichIsA("BasePart", true)
+	return part and part.Position
+end
+
+local function tp(pos)
+	local ch = lp.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	if hrp and pos then
+		hrp.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+	end
+end
+
+local function scan()
+	local map = workspace:FindFirstChild("Map")
+	local xmas = map and map:FindFirstChild("Christmas")
+	local gifts = xmas and xmas:FindFirstChild("Gifts")
+	if not gifts then return end
+	for _, g in ipairs(gifts:GetChildren()) do
+		if not on then break end
+		local pos = getPos(g)
+		if pos then
+			tp(pos)
+			task.wait(0.35)
+		end
+	end
+end
+
+b.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		drag = true
+		moved = false
+		di = i
+		ds = i.Position
+		sp = b.Position
+	end
+end)
+
+b.InputChanged:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+		if drag and i == di then
+			local d = i.Position - ds
+			if d.Magnitude > 6 then
+				moved = true
+			end
+			b.Position = UDim2.new(sp.X.Scale, sp.X.Offset + d.X, sp.Y.Scale, sp.Y.Offset + d.Y)
+		end
+	end
+end)
+
+u.InputEnded:Connect(function(i)
+	if i == di then
+		drag = false
+		di = nil
+	end
+end)
+
+b.MouseButton1Click:Connect(function()
+	if moved then return end
+	on = not on
+	if on then
+		b.Text = "Kado: ON"
+		b.BackgroundColor3 = Color3.fromRGB(30, 120, 75)
+		task.spawn(function()
+			while on do
+				scan()
+				task.wait(1.5)
+			end
+		end)
+	else
+		b.Text = "Kado: OFF"
+		b.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+	end
+end)
