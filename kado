@@ -1,125 +1,195 @@
-local p = game:GetService("Players")
-local u = game:GetService("UserInputService")
-local r = game:GetService("RunService")
-local cg = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
 
-local lp = p.LocalPlayer
-local root = (r:IsStudio() and lp:WaitForChild("PlayerGui")) or cg
+local guiParent = (gethui and gethui()) or game:GetService("CoreGui") or LocalPlayer:WaitForChild("PlayerGui")
+local oldGui = guiParent:FindFirstChild("KadoToggleGui")
+if oldGui then oldGui:Destroy() end
 
-if root:FindFirstChild("kg") then
-	root.kg:Destroy()
-end
+local BG_COLOR = Color3.fromRGB(28, 28, 32)
+local STROKE_COLOR = Color3.fromRGB(62, 62, 70)
+local TEXT_COLOR = Color3.fromRGB(240, 240, 245)
+local DOT_OFF_COLOR = Color3.fromRGB(239, 68, 68)
+local DOT_ON_COLOR = Color3.fromRGB(34, 197, 94)
 
-local sg = Instance.new("ScreenGui")
-sg.Name = "kg"
-sg.ResetOnSpawn = false
-sg.Parent = root
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "KadoToggleGui"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = guiParent
 
-local b = Instance.new("TextButton")
-b.Name = "t"
-b.Size = UDim2.new(0, 118, 0, 36)
-b.Position = UDim2.new(0.5, -59, 0, 56)
-b.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-b.BackgroundTransparency = 0.8
-b.TextColor3 = Color3.fromRGB(235, 235, 240)
-b.Font = Enum.Font.GothamBold
-b.TextSize = 13
-b.Text = "Kado: OFF"
-b.Active = true
-b.Parent = sg
+local button = Instance.new("TextButton")
+button.Name = "KadoButton"
+button.AnchorPoint = Vector2.new(0.5, 0.5)
+button.Size = UDim2.new(0, 102, 0, 30)
+button.Position = UDim2.new(0.5, 0, 0.2, 0)
+button.BackgroundColor3 = BG_COLOR
+button.BackgroundTransparency = 0
+button.BorderSizePixel = 0
+button.Text = ""
+button.AutoButtonColor = false
+button.Parent = screenGui
 
-local c = Instance.new("UICorner")
-c.CornerRadius = UDim.new(0, 8)
-c.Parent = b
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = button
 
-local s = Instance.new("UIStroke")
-s.Color = Color3.fromRGB(255, 255, 255)
-s.Thickness = 1
-s.Transparency = 0.75
-s.Parent = b
+local stroke = Instance.new("UIStroke")
+stroke.Color = STROKE_COLOR
+stroke.Thickness = 1.5
+stroke.Transparency = 0
+stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+stroke.Parent = button
 
-local on = false
-local drag = false
-local moved = false
-local di, ds, sp
+local padding = Instance.new("UIPadding")
+padding.PaddingLeft = UDim.new(0, 14)
+padding.PaddingRight = UDim.new(0, 14)
+padding.Parent = button
 
-local function getPos(x)
-	if x:IsA("Model") then
-		local pv = x:GetPivot()
-		return pv.Position
-	elseif x:IsA("BasePart") then
-		return x.Position
-	end
-	local part = x:FindFirstChildWhichIsA("BasePart", true)
-	return part and part.Position
-end
+local layout = Instance.new("UIListLayout")
+layout.FillDirection = Enum.FillDirection.Horizontal
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.VerticalAlignment = Enum.VerticalAlignment.Center
+layout.Padding = UDim.new(0, 8)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = button
 
-local function tp(pos)
-	local ch = lp.Character
-	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-	if hrp and pos then
-		hrp.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
-	end
-end
+local statusDot = Instance.new("Frame")
+statusDot.Name = "StatusDot"
+statusDot.LayoutOrder = 1
+statusDot.Size = UDim2.new(0, 10, 0, 10)
+statusDot.BackgroundColor3 = DOT_OFF_COLOR
+statusDot.BackgroundTransparency = 0
+statusDot.BorderSizePixel = 0
+statusDot.Parent = button
 
-local function scan()
-	local map = workspace:FindFirstChild("Map")
-	local xmas = map and map:FindFirstChild("Christmas")
-	local gifts = xmas and xmas:FindFirstChild("Gifts")
-	if not gifts then return end
-	for _, g in ipairs(gifts:GetChildren()) do
-		if not on then break end
-		local pos = getPos(g)
-		if pos then
-			tp(pos)
-			task.wait(0.35)
-		end
-	end
-end
+local dotCorner = Instance.new("UICorner")
+dotCorner.CornerRadius = UDim.new(1, 0)
+dotCorner.Parent = statusDot
 
-b.InputBegan:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-		drag = true
-		moved = false
-		di = i
-		ds = i.Position
-		sp = b.Position
-	end
-end)
+local label = Instance.new("TextLabel")
+label.Name = "Label"
+label.LayoutOrder = 2
+label.Size = UDim2.new(0, 0, 1, 0)
+label.AutomaticSize = Enum.AutomaticSize.X
+label.BackgroundTransparency = 1
+label.Text = "Kado"
+label.TextColor3 = TEXT_COLOR
+label.TextSize = 14
+label.Font = Enum.Font.GothamBold
+label.TextXAlignment = Enum.TextXAlignment.Left
+label.Parent = button
 
-b.InputChanged:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
-		if drag and i == di then
-			local d = i.Position - ds
-			if d.Magnitude > 6 then
-				moved = true
-			end
-			b.Position = UDim2.new(sp.X.Scale, sp.X.Offset + d.X, sp.Y.Scale, sp.Y.Offset + d.Y)
-		end
-	end
-end)
+local dragging = false
+local hasDragged = false
+local dragStart, startPos, activeTouch
 
-u.InputEnded:Connect(function(i)
-	if i == di then
-		drag = false
-		di = nil
-	end
-end)
+button.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		hasDragged = false
+		dragStart = input.Position
+		startPos = button.Position
+		activeTouch = (input.UserInputType == Enum.UserInputType.Touch) and input or nil
 
-b.MouseButton1Click:Connect(function()
-	if moved then return end
-	on = not on
-	if on then
-		b.Text = "Kado: ON"
-		b.BackgroundColor3 = Color3.fromRGB(30, 120, 75)
-		task.spawn(function()
-			while on do
-				scan()
-				task.wait(1.5)
+		local endConn
+		endConn = input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+				activeTouch = nil
+				endConn:Disconnect()
 			end
 		end)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if not dragging then return end
+	local isMouseMove = (input.UserInputType == Enum.UserInputType.MouseMovement and activeTouch == nil)
+	local isSameTouch = (input.UserInputType == Enum.UserInputType.Touch and input == activeTouch)
+
+	if isMouseMove or isSameTouch then
+		local delta = input.Position - dragStart
+		if delta.Magnitude > 5 then
+			hasDragged = true
+		end
+		if hasDragged then
+			button.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end
+end)
+
+local isEnabled = false
+local childAddedConn
+
+local function getGiftsFolder()
+	local map = workspace:FindFirstChild("Map")
+	local christmas = map and map:FindFirstChild("Christmas")
+	return christmas and christmas:FindFirstChild("Gifts")
+end
+
+local function addHighlight(obj)
+	if not obj:FindFirstChild("KadoESP") then
+		local hl = Instance.new("Highlight")
+		hl.Name = "KadoESP"
+		hl.FillColor = Color3.fromRGB(0, 255, 120)
+		hl.FillTransparency = 0.5
+		hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+		hl.OutlineTransparency = 0
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.Adornee = obj
+		hl.Parent = obj
+	end
+end
+
+local function removeHighlight(obj)
+	local hl = obj:FindFirstChild("KadoESP")
+	if hl then hl:Destroy() end
+end
+
+local function updateHighlights()
+	local folder = getGiftsFolder()
+	if not folder then return end
+
+	for _, gift in ipairs(folder:GetChildren()) do
+		if isEnabled then
+			addHighlight(gift)
+		else
+			removeHighlight(gift)
+		end
+	end
+end
+
+local function updateVisualState()
+	statusDot.BackgroundColor3 = isEnabled and DOT_ON_COLOR or DOT_OFF_COLOR
+end
+
+button.MouseButton1Click:Connect(function()
+	if hasDragged then return end
+
+	isEnabled = not isEnabled
+	updateVisualState()
+	updateHighlights()
+
+	if isEnabled then
+		local folder = getGiftsFolder()
+		if folder and not childAddedConn then
+			childAddedConn = folder.ChildAdded:Connect(function(newGift)
+				if isEnabled then
+					task.wait(0.1)
+					addHighlight(newGift)
+				end
+			end)
+		end
 	else
-		b.Text = "Kado: OFF"
-		b.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+		if childAddedConn then
+			childAddedConn:Disconnect()
+			childAddedConn = nil
+		end
 	end
 end)
